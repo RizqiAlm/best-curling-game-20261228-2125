@@ -1,5 +1,5 @@
-// main.ts — TIDELINE entry hand-in.
-// Copies the harbour curling game (game/) and its screenshots into the
+// main.ts — SLANT entry hand-in.
+// Copies the leaning-sheet curling game (game/) and its screenshots into the
 // output directory and writes dossier.json with the kit's buildDossier.
 // Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
@@ -31,8 +31,8 @@ if (existsSync(join(here, 'screenshots'))) {
 try {
   const dossier = buildDossier(out, caps);
   writeFileSync(join(out, 'dossier.json'), dossier);
-  console.log('TIDELINE handed in: game, screenshots and dossier.json written.');
+  console.log('SLANT handed in: game, screenshots and dossier.json written.');
 } catch (err) {
-  console.error('TIDELINE hand-in refused:', err instanceof Error ? err.message : err);
+  console.error('SLANT hand-in refused:', err instanceof Error ? err.message : err);
   process.exit(1);
 }
