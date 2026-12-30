@@ -1,20 +1,22 @@
-// main.js — TIDELINE: every end, the tide tilts the sheet.
-// Curling on frozen harbour ice where each end the sheet tilts with the
-// tide table. Eight ends against a rival skip, hammer by the real rules,
-// sweeping that bends the line, and a slope you must plan around.
+// main.js — SLANT: every end, the sheet leans under your stone.
+// Curling on a sheet that is never level: each end it leans a few
+// degrees one way or the other, announced before the end and shown on
+// the lean gauge all match. Eight ends against a rival skip, hammer by
+// the real rules, sweeping that bends the line, and a slope you must
+// plan around or watch every draw slide off the low side.
 
 import { SHEET, makeStone, deliverStone, stepStones } from './physics.js';
-import { tideForEnd, tideAdvice, TIDE_TABLE } from './tide.js';
+import { leanForEnd, leanAdvice, LEAN_TABLE } from './lean.js';
 import { TEAMS, lyingScore, scoreEnd, nextHammer, matchWinner, describeEnd } from './scoring.js';
 import { RIVAL_SKIPS, chooseRivalShot } from './ai-skip.js';
 import {
-  drawHarbourBackdrop, drawStone, drawBrushTrail, drawSweepers,
-  drawTideGauge, panel, roundRect,
+  drawLeanBackdrop, drawStone, drawBrushTrail, drawSweepers,
+  drawLeanGauge, panel, roundRect,
 } from './render-sheet.js';
 import { makeAim, aimAtMouse, adjustWeight, callShot, weightLabel, drawPredictedPath, CALLED_SHOTS } from './input-aim.js';
 import { unlockAudio, updateStoneSound, playClack, playEndChime, toggleMute } from './audio.js';
 
-const canvas = document.getElementById('tideline-sheet');
+const canvas = document.getElementById('slant-sheet');
 const ctx = canvas.getContext('2d');
 const TOTAL_ENDS = 8;
 const STONES_PER_END = 6; // each team, alternating, hammer throws last
@@ -31,7 +33,7 @@ function mulberry32(seed) {
 }
 
 const game = {
-  state: 'menu', // menu | aim | sliding | aiThink | endSummary | tideTable | matchOver | paused
+  state: 'menu', // menu | aim | sliding | aiThink | endSummary | leanTable | matchOver | paused
   rival: RIVAL_SKIPS[2],
   end: 1,
   hammer: 'you',
@@ -54,7 +56,7 @@ const game = {
 };
 
 function tiltNow() {
-  return tideForEnd(game.end).tiltDeg;
+  return leanForEnd(game.end).tiltDeg;
 }
 
 function startMatch(rival) {
@@ -73,8 +75,8 @@ function startEnd() {
   // The team without hammer throws first.
   game.turn = game.hammer === 'you' ? 'rival' : 'you';
   game.aim = makeAim();
-  const tide = tideForEnd(game.end);
-  setMessage(`End ${game.end}: tide ${tide.tiltDeg >= 0 ? '+' : '−'}${Math.abs(tide.tiltDeg).toFixed(1)}° — ${tide.label}. ${tideAdvice(tide.tiltDeg)}`, 5200);
+  const lean = leanForEnd(game.end);
+  setMessage(`End ${game.end}: sheet leans ${lean.tiltDeg >= 0 ? '+' : '−'}${Math.abs(lean.tiltDeg).toFixed(1)}° — ${lean.label}. ${leanAdvice(lean.tiltDeg)}`, 5200);
   game.state = game.turn === 'you' ? 'aim' : 'aiThink';
   game.aiTimer = performance.now() + 1100;
 }
@@ -142,7 +144,7 @@ function finishEnd() {
   const winner = matchWinner(game.score, game.end, TOTAL_ENDS);
   if (winner) {
     game.state = 'matchOver';
-    setMessage(winner === 'you' ? 'You take the harbour cup!' : `${game.rival.name} takes the match.`, 9000);
+    setMessage(winner === 'you' ? 'You take the Slant Cup!' : `${game.rival.name} takes the match.`, 9000);
   } else {
     game.state = 'endSummary';
     setMessage(describeEnd(result, game.end) +
@@ -158,7 +160,7 @@ function nextEnd() {
 
 function saveProgress() {
   try {
-    localStorage.setItem('tideline-progress', JSON.stringify({
+    localStorage.setItem('slant-progress', JSON.stringify({
       score: game.score, end: game.end, rival: game.rival.key,
     }));
   } catch (e) { /* hosted copy may block storage; the game still plays */ }
@@ -209,7 +211,7 @@ function detectClacks() {
 
 function draw(now) {
   const tilt = tiltNow();
-  drawHarbourBackdrop(ctx, tilt, now);
+  drawLeanBackdrop(ctx, tilt, now);
   const thrown = game.stones[game.stones.length - 1];
   if (thrown && !thrown.out) drawBrushTrail(ctx, thrown);
   if (game.state === 'aim') drawPredictedPath(ctx, game.stones, game.aim, tilt);
@@ -224,36 +226,38 @@ function draw(now) {
   if (game.state === 'menu') drawMenu();
   if (game.state === 'aim') drawAimPanel();
   if (game.state === 'endSummary') drawEndSummary();
-  if (game.state === 'tideTable') drawTideTable();
+  if (game.state === 'leanTable') drawLeanTable();
   if (game.state === 'matchOver') drawMatchOver();
   if (game.state === 'paused') drawPaused();
   if (game.showHelp) drawHelp();
   if (game.message && now < game.messageUntil &&
-      !['menu', 'tideTable'].includes(game.state)) {
+      !['menu', 'leanTable'].includes(game.state)) {
     drawMessageBar(game.message);
   }
 }
 
 function drawHud(now) {
   void now;
-  // Top bar: title, end, hammer, score. Tide gauge top right, always.
+  // Top bar: title, end, hammer, score. Lean gauge top right, always.
+  // Sized for the 400px first impression: SLANT, END, HAMMER and the
+  // two score blocks must all survive thumbnail scale.
   panel(ctx, 28, 22, 700, 84);
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#17303a';
-  ctx.font = '900 34px system-ui, sans-serif';
-  ctx.fillText('TIDELINE', 48, 62);
-  ctx.font = '600 16px system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(23,48,58,0.75)';
-  ctx.fillText('every end, the tide tilts the sheet', 50, 88);
-  ctx.font = '800 21px system-ui, sans-serif';
-  ctx.fillStyle = '#17303a';
-  ctx.fillText(`END ${Math.min(game.end, TOTAL_ENDS)}${game.end > TOTAL_ENDS ? '+' : ''} / ${TOTAL_ENDS}`, 330, 58);
-  ctx.font = '700 17px system-ui, sans-serif';
-  ctx.fillText(`HAMMER: ${game.hammer === 'you' ? 'YOU' : 'RIVAL'}`, 330, 86);
+  ctx.fillStyle = '#12262e';
+  ctx.font = '900 42px system-ui, sans-serif';
+  ctx.fillText('SLANT', 48, 66);
+  ctx.font = '700 15px system-ui, sans-serif';
+  ctx.fillStyle = '#1f6f8b';
+  ctx.fillText('every end, the sheet leans', 50, 90);
+  ctx.font = '900 24px system-ui, sans-serif';
+  ctx.fillStyle = '#12262e';
+  ctx.fillText(`END ${Math.min(game.end, TOTAL_ENDS)}${game.end > TOTAL_ENDS ? '+' : ''} / ${TOTAL_ENDS}`, 318, 58);
+  ctx.font = '800 19px system-ui, sans-serif';
+  ctx.fillText(`HAMMER: ${game.hammer === 'you' ? 'YOU' : 'RIVAL'}`, 318, 88);
   // Score blocks in team colours.
   scoreBlock(520, 34, TEAMS.you, game.score.you, stonesLeft('you'));
   scoreBlock(622, 34, TEAMS.rival, game.score.rival, stonesLeft('rival'));
-  drawTideGauge(ctx, tiltNow(), 1112, 66);
+  drawLeanGauge(ctx, tiltNow(), 1112, 66);
   // Lying score, bottom left.
   const lying = lyingScore(game.stones);
   panel(ctx, 28, 716, 430, 58);
@@ -266,11 +270,13 @@ function drawHud(now) {
   ctx.font = '600 15px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(23,48,58,0.75)';
   ctx.fillText(game.state === 'aim' ? 'your stone' :
-    game.state === 'sliding' ? 'stone away — hold mouse / SPACE to sweep' :
+    game.state === 'sliding' ? 'stone away — hold to sweep' :
     game.state === 'aiThink' ? `${game.rival.name.split(',')[0]} is thinking…` : '', 190, 752);
-  ctx.textAlign = 'right';
-  ctx.font = '600 14px system-ui, sans-serif';
-  ctx.fillText('T tide table · P pause · H help · M mute', 1252, 752);
+  panel(ctx, 892, 716, 360, 58);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#12262e';
+  ctx.font = '700 16px system-ui, sans-serif';
+  ctx.fillText('T lean table · P pause · H help · M mute', 1072, 752);
 }
 
 function scoreBlock(x, y, team, score, stones) {
@@ -292,12 +298,13 @@ function scoreBlock(x, y, team, score, stones) {
 }
 
 function drawMessageBar(text) {
-  ctx.font = '700 19px system-ui, sans-serif';
+  // Below the sheet, never across it: the ice stays the picture.
+  ctx.font = '800 21px system-ui, sans-serif';
   const w = Math.min(1120, ctx.measureText(text).width + 56);
-  panel(ctx, (1280 - w) / 2, 640, w, 52, 'rgba(23,48,58,0.92)');
+  panel(ctx, (1280 - w) / 2, 656, w, 50, 'rgba(18,38,46,0.94)');
   ctx.fillStyle = '#fdf8ec';
   ctx.textAlign = 'center';
-  ctx.fillText(text, 640, 673);
+  ctx.fillText(text, 640, 689);
 }
 
 function drawAimPanel() {
@@ -323,15 +330,15 @@ function drawMenu() {
   panel(ctx, 290, 120, 700, 540);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#17303a';
-  ctx.font = '900 64px system-ui, sans-serif';
-  ctx.fillText('TIDELINE', 640, 200);
+  ctx.font = '900 72px system-ui, sans-serif';
+  ctx.fillText('SLANT', 640, 204);
   ctx.font = '700 22px system-ui, sans-serif';
   ctx.fillStyle = '#1f6f8b';
-  ctx.fillText('every end, the tide tilts the sheet', 640, 236);
+  ctx.fillText('every end, the sheet leans under your stone', 640, 240);
   ctx.font = '600 18px system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(23,48,58,0.85)';
-  ctx.fillText('Curling on frozen harbour ice. Each end the sheet tilts', 640, 276);
-  ctx.fillText('with the tide table — plan your line around the slope.', 640, 302);
+  ctx.fillStyle = 'rgba(18,38,46,0.85)';
+  ctx.fillText('Curling on a sheet that is never level. Each end it leans', 640, 278);
+  ctx.fillText('a few degrees — plan your line around the slope.', 640, 304);
   ctx.font = '800 19px system-ui, sans-serif';
   ctx.fillStyle = '#17303a';
   ctx.fillText('CHOOSE YOUR RIVAL SKIP  (click or press 1–3)', 640, 352);
@@ -352,7 +359,7 @@ function drawMenu() {
   });
   ctx.font = '600 16px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(23,48,58,0.75)';
-  ctx.fillText('8 ends · hammer by the real rules · T shows the tide table', 640, 640);
+  ctx.fillText('8 ends · hammer by the real rules · T shows the lean table', 640, 640);
 }
 
 function drawEndSummary() {
@@ -368,25 +375,25 @@ function drawEndSummary() {
   ctx.font = '700 20px system-ui, sans-serif';
   ctx.fillStyle = '#17303a';
   ctx.fillText(`YOU ${game.score.you} — ${game.score.rival} RIVAL`, 640, 404);
-  const next = tideForEnd(game.end + 1);
+  const next = leanForEnd(game.end + 1);
   ctx.font = '600 18px system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(23,48,58,0.8)';
-  ctx.fillText(`Next end tide ${next.tiltDeg >= 0 ? '+' : '−'}${Math.abs(next.tiltDeg).toFixed(1)}° (${next.label})`, 640, 440);
+  ctx.fillStyle = 'rgba(18,38,46,0.8)';
+  ctx.fillText(`Next end leans ${next.tiltDeg >= 0 ? '+' : '−'}${Math.abs(next.tiltDeg).toFixed(1)}° (${next.label})`, 640, 440);
   ctx.fillText('Click to play on', 640, 472);
 }
 
-function drawTideTable() {
-  ctx.fillStyle = 'rgba(23,48,58,0.5)';
+function drawLeanTable() {
+  ctx.fillStyle = 'rgba(18,38,46,0.55)';
   ctx.fillRect(0, 0, 1280, 800);
   panel(ctx, 330, 96, 620, 600);
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#17303a';
+  ctx.fillStyle = '#12262e';
   ctx.font = '900 38px system-ui, sans-serif';
-  ctx.fillText('TIDE TABLE — THIS MATCH', 640, 158);
+  ctx.fillText('LEAN TABLE — THIS MATCH', 640, 158);
   ctx.font = '600 17px system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(23,48,58,0.8)';
-  ctx.fillText('The sheet tilts this far each end. Plan guards and draws around it.', 640, 190);
-  TIDE_TABLE.slice(0, TOTAL_ENDS).forEach((row, i) => {
+  ctx.fillStyle = 'rgba(18,38,46,0.8)';
+  ctx.fillText('The sheet leans this far each end. Plan guards and draws around it.', 640, 190);
+  LEAN_TABLE.slice(0, TOTAL_ENDS).forEach((row, i) => {
     const y = 236 + i * 52;
     const isNow = row.end === game.end;
     if (isNow) {
@@ -423,7 +430,7 @@ function drawMatchOver() {
   const won = game.score.you > game.score.rival;
   ctx.fillStyle = '#17303a';
   ctx.font = '900 48px system-ui, sans-serif';
-  ctx.fillText(won ? 'HARBOUR CUP IS YOURS' : 'RIVAL TAKES IT', 640, 300);
+  ctx.fillText(won ? 'SLANT CUP IS YOURS' : 'RIVAL TAKES IT', 640, 300);
   ctx.font = '800 30px system-ui, sans-serif';
   ctx.fillText(`YOU ${game.score.you} — ${game.score.rival} RIVAL`, 640, 356);
   ctx.font = '600 19px system-ui, sans-serif';
@@ -451,7 +458,7 @@ function drawHelp() {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#17303a';
   ctx.font = '900 32px system-ui, sans-serif';
-  ctx.fillText('HOW TO PLAY TIDELINE', 350, 208);
+  ctx.fillText('HOW TO PLAY SLANT', 350, 208);
   const lines = [
     'Mouse — set your line. The dotted path bends with curl AND slope.',
     'Wheel / ↑ ↓ — weight.  A / D — curl direction.  1/2/3 — call shot.',
@@ -463,10 +470,10 @@ function drawHelp() {
     '(last stone). Blank end keeps the hammer. Tied after 8 ends',
     'goes to an extra end.',
     '',
-    'The tide gauge is the game: +2.4° ▼ means the sheet falls',
+    'The lean gauge is the game: +2.4° ▼ means the sheet falls',
     'toward the bottom boards and every stone drifts that way.',
     'Aim uphill, guard the low side, sweep to hold your line.',
-    'Press T any time for the full tide table.',
+    'Press T any time for the full lean table.',
   ];
   ctx.font = '600 19px system-ui, sans-serif';
   lines.forEach((line, i) => ctx.fillText(line, 350, 252 + i * 30));
@@ -503,7 +510,7 @@ canvas.addEventListener('mousedown', (event) => {
     throwStone('you', game.aim.angle, game.aim.weight, game.aim.curlDir);
   } else if (game.state === 'endSummary') {
     nextEnd();
-  } else if (game.state === 'tideTable') {
+  } else if (game.state === 'leanTable') {
     game.state = game.returnState || 'aim';
   } else if (game.state === 'matchOver') {
     game.state = 'menu';
@@ -524,8 +531,8 @@ window.addEventListener('keydown', (event) => {
   if (key === 'm') { game.muted = toggleMute(); setMessage(game.muted ? 'Sound off.' : 'Sound on.', 1600); }
   if (key === 'h') game.showHelp = !game.showHelp;
   if (key === 't' && game.state !== 'menu') {
-    if (game.state === 'tideTable') game.state = game.returnState || 'aim';
-    else { game.returnState = game.state; game.state = 'tideTable'; }
+    if (game.state === 'leanTable') game.state = game.returnState || 'aim';
+    else { game.returnState = game.state; game.state = 'leanTable'; }
   }
   if (key === 'p') {
     if (game.state === 'paused') game.state = game.returnState || 'aim';
@@ -575,28 +582,32 @@ function setupShotScene(name) {
   game.thrown = { you: 4, rival: 5 };
   game.message = '';
   if (name === 'cover') {
-    // Mid-end: guards up, both teams in the house, your draw sliding in
-    // on a swept brush trail that bends down the slope.
+    // Mid-end, one readable moment: guards up on both sides of the
+    // centre line, both teams in the house, and your draw sliding in
+    // on a swept trail that visibly sags downhill — aimed uphill at
+    // the hack, bent down by the lean, sweepers holding the line.
     placeStone('rival', 884, 356, 0.4);
     placeStone('you', 902, 448, -0.3);
     placeStone('rival', 968, 352, 0.9);
     placeStone('you', 1036, 438, 0.2);
     placeStone('rival', 1052, 366, -0.6);
     placeStone('you', 986, 452, 1.2);
-    const sliding = placeStone('you', 742, 372, 0.8);
+    placeStone('rival', 706, 284, -0.4); // high guard, holding the uphill side
+    placeStone('you', 640, 520, 0.7); // low guard, slid down the slope
+    const sliding = placeStone('you', 796, 394, 0.8);
     sliding.moving = true;
-    sliding.vx = 190; sliding.vy = 26; sliding.spin = 1;
+    sliding.vx = 190; sliding.vy = 30; sliding.spin = 1;
     sliding.trail = [];
-    for (let i = 0; i <= 22; i++) {
-      const t = i / 22;
+    for (let i = 0; i <= 26; i++) {
+      const t = i / 26;
       sliding.trail.push({
-        x: 176 + (742 - 176) * t,
-        y: 400 - 44 * Math.sin(t * Math.PI * 0.72) + 30 * t * t,
+        x: 176 + (796 - 176) * t,
+        y: 400 - 78 * Math.sin(t * Math.PI * 0.66) + 62 * t * t,
       });
     }
     game.state = 'sliding';
     game.sweeping = true;
-    game.message = 'End 3: tide +2.4° — sweep to hold the line against the fall.';
+    game.message = 'End 3 — sheet leans +2.4° ▼  sweep to hold the line';
     game.messageUntil = performance.now() + 60000;
   } else if (name === 'aim') {
     placeStone('rival', 884, 356, 0.4);
@@ -624,11 +635,11 @@ function setupShotScene(name) {
     game.thrown = { you: 6, rival: 6 };
     game.lastEndResult = { scorer: 'you', points: 2 };
     game.state = 'endSummary';
-  } else if (name === 'tide') {
+  } else if (name === 'lean') {
     game.end = 3;
     placeStone('rival', 968, 352, 0.9);
     placeStone('you', 1036, 438, 0.2);
-    game.state = 'tideTable';
+    game.state = 'leanTable';
     game.returnState = 'aim';
   }
   draw(performance.now());
