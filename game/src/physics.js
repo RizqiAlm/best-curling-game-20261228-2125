@@ -1,8 +1,8 @@
-// physics.js — stone motion on a tilting harbour sheet.
-// A stone slides, curls from its rotation, drifts down the tide slope,
+// physics.js — stone motion on a leaning sheet.
+// A stone slides, curls from its rotation, drifts down the lean,
 // knocks other stones out of the house, and answers to the brooms.
 
-import { slopeAcceleration } from './tide.js';
+import { slopeAcceleration } from './lean.js';
 
 export const SHEET = {
   left: 96, right: 1184, top: 168, bottom: 632,
@@ -60,7 +60,7 @@ export function stepStones(stones, tiltDeg, sweeping, dt) {
       curl *= 1 - ICE.sweepCurlCut;
       s.swept += dt;
     }
-    // Curl bends across the direction of travel; the tide slope always
+    // Curl bends across the direction of travel; the lean always
     // pulls toward the low boards, whatever way the stone is heading.
     const ax = -friction * ux + curl * -uy;
     const ay = -friction * uy + curl * ux + slope;
