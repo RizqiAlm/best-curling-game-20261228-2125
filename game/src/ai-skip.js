@@ -1,26 +1,26 @@
-// ai-skip.js — three rival skips who read the tide before they call a shot.
+// ai-skip.js — three rival skips who read the lean before they call a shot.
 // Each searches a small fan of deliveries through the real physics, scores
 // the sheet each would leave, and throws with a personality-shaped error:
-// the harbourmaster is patient, the ferry hand hits everything, the
-// tide-watcher bends draws around the slope better than anyone.
+// the icekeeper is patient, the take-out artist hits everything, the
+// slope-reader bends draws around the lean better than anyone.
 
 import { SHEET, predictPath, distanceToButton, stepStones } from './physics.js';
 import { lyingScore } from './scoring.js';
 
 export const RIVAL_SKIPS = [
   {
-    key: 'harbourmaster', name: 'Maren, the Harbourmaster',
+    key: 'icekeeper', name: 'Maren, the Icekeeper',
     style: 'Patient. Guards first, steals quietly, never panics.',
     aggression: 0.25, accuracy: 0.86, slopeSense: 0.8,
   },
   {
-    key: 'ferryhand', name: 'Tomas, the Ferry Hand',
+    key: 'takeout', name: 'Tomas, the Take-Out Artist',
     style: 'Hits everything that sits still. Loves an open house.',
     aggression: 0.9, accuracy: 0.78, slopeSense: 0.45,
   },
   {
-    key: 'tidewatcher', name: 'Ines, the Tide-Watcher',
-    style: 'Reads the tilt like a chart. Draws bend where she says.',
+    key: 'slopereader', name: 'Ines, the Slope-Reader',
+    style: 'Reads the lean like a chart. Draws bend where she says.',
     aggression: 0.5, accuracy: 0.9, slopeSense: 1.0,
   },
 ];
