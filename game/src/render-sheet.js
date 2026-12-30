@@ -1,103 +1,85 @@
-// render-sheet.js — drawing the frozen harbour sheet.
-// Daylight on pale green-blue harbour ice: fishing boats frozen in at a
-// list along the boards, mooring posts and ropes, a waterline stain that
-// tilts with the tide, and the big tide gauge the whole game is about.
+// render-sheet.js — drawing the leaning sheet.
+// One hero idea, readable in two seconds at 400px: the whole sheet is
+// visibly slanted. Diagonal contour bands rake across the ice in the
+// direction of the fall, big chevrons point downhill, the downhill ice
+// shades deeper, and the swept brush trail bends down the slope with a
+// hard teal edge so the bend survives thumbnail size. No scenery
+// competing with the sheet — dark surround, pale ice, lean first.
 
 import { SHEET } from './physics.js';
 import { TEAMS } from './scoring.js';
-import { tideGaugeText } from './tide.js';
+import { leanGaugeText } from './lean.js';
 
 export const VIEW = { width: 1280, height: 800 };
 
-const INK = '#17303a';
-const ICE_LIGHT = '#e8f2ee';
-const ICE_MID = '#cfe4de';
-const ICE_DEEP = '#a9ccc4';
-const TIMBER = '#7a5c40';
-const TIMBER_DARK = '#5b4230';
+const INK = '#12262e';
+const ICE_LIGHT = '#eef6f1';
+const ICE_MID = '#d3e7df';
+const ICE_DEEP = '#9fc6bc';
+const BOARD = '#274b57';
+const FALL = '#1f6f8b';
 
-export function drawHarbourBackdrop(ctx, tiltDeg, timeMs) {
-  // Sky-pale harbour water beyond the ice, top and bottom.
+export function drawLeanBackdrop(ctx, tiltDeg, timeMs) {
+  // Dark slate surround so the pale, slanted sheet is the whole picture.
   const grad = ctx.createLinearGradient(0, 0, 0, VIEW.height);
-  grad.addColorStop(0, '#b9d6d2');
-  grad.addColorStop(0.5, '#d7e9e4');
-  grad.addColorStop(1, '#a8c8c4');
+  grad.addColorStop(0, '#1d3d49');
+  grad.addColorStop(0.55, '#16303b');
+  grad.addColorStop(1, '#0f252e');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
-  drawFrozenBoat(ctx, 860, 96, 1, '#b3543f', tiltDeg);
-  drawFrozenBoat(ctx, 640, 726, -1, '#2e6f79', tiltDeg);
-  drawFrozenBoat(ctx, 1085, 726, 1, '#c98a3d', tiltDeg);
-  drawMooringPosts(ctx, tiltDeg);
-  drawIceField(ctx, tiltDeg, timeMs);
+  drawProppedSheet(ctx, tiltDeg);
+  void timeMs;
 }
 
-// A fishing boat frozen in at a list, hull tilted the way the sheet tilts.
-function drawFrozenBoat(ctx, x, y, flip, hullColour, tiltDeg) {
+// The sheet sits propped on a wedge: the raised side shows a thick
+// striped support block, the low side almost none, so even the frame
+// of the picture says the ice is not level.
+function drawProppedSheet(ctx, tiltDeg) {
+  const { left, right, top, bottom } = SHEET;
+  const x0 = left - 18, x1 = right + 18, y0 = top - 18, y1 = bottom + 18;
+  const raised = tiltDeg >= 0 ? y0 : y1; // positive lean: top side raised
+  const wedge = Math.min(22, 6 + Math.abs(tiltDeg) * 7);
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(flip, 1);
-  ctx.rotate((tiltDeg * Math.PI) / 180 * 1.6 + 0.03);
-  // hull
-  ctx.fillStyle = hullColour;
   ctx.beginPath();
-  ctx.moveTo(-118, 0); ctx.lineTo(118, 0); ctx.lineTo(88, 34);
-  ctx.lineTo(-78, 34); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.fillRect(-118, -6, 236, 7);
-  // cabin and mast
-  ctx.fillStyle = '#f3ede0';
-  ctx.fillRect(-58, -40, 62, 36);
-  ctx.fillStyle = INK;
-  ctx.fillRect(-48, -32, 16, 14); ctx.fillRect(-22, -32, 16, 14);
-  ctx.strokeStyle = TIMBER_DARK; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(34, -4); ctx.lineTo(34, -92); ctx.stroke();
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(34, -92); ctx.lineTo(112, -2);
-  ctx.moveTo(34, -92); ctx.lineTo(-70, -2); ctx.stroke();
-  // crates and nets on deck
-  ctx.fillStyle = TIMBER;
-  ctx.fillRect(52, -22, 30, 20); ctx.fillRect(84, -16, 24, 14);
-  ctx.strokeStyle = 'rgba(23,48,58,0.5)'; ctx.lineWidth = 1.5;
-  for (let i = 0; i < 4; i++) {
-    ctx.beginPath(); ctx.moveTo(-100 + i * 12, 2); ctx.lineTo(-92 + i * 12, 30); ctx.stroke();
+  if (tiltDeg >= 0) {
+    ctx.moveTo(x0, y0); ctx.lineTo(x1, y0);
+    ctx.lineTo(x1 + wedge, y0 - wedge); ctx.lineTo(x0 + wedge, y0 - wedge);
+  } else {
+    ctx.moveTo(x0, y1); ctx.lineTo(x1, y1);
+    ctx.lineTo(x1 + wedge, y1 + wedge); ctx.lineTo(x0 + wedge, y1 + wedge);
   }
-  ctx.restore();
-  // ice collar where hull meets sheet
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.beginPath();
-  ctx.ellipse(x, y + 36 * flip * flip, 138, 13, 0, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStyle = '#0b1c23';
   ctx.fill();
-}
-
-function drawMooringPosts(ctx, tiltDeg) {
-  for (const [x, y] of [[120, 120], [640, 112], [1180, 128], [180, 688], [700, 696], [1160, 684]]) {
-    ctx.fillStyle = TIMBER_DARK;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate((tiltDeg * Math.PI) / 180);
-    ctx.fillRect(-7, -30, 14, 52);
-    ctx.fillStyle = TIMBER;
-    ctx.fillRect(-7, -30, 14, 8);
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(91,66,48,0.8)'; ctx.lineWidth = 3;
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(242,178,52,0.45)';
+  ctx.lineWidth = 5;
+  for (let x = x0 - 60; x < x1 + 80; x += 46) {
     ctx.beginPath();
-    ctx.moveTo(x, y - 18);
-    ctx.quadraticCurveTo(x + 46, y + 6, x + 92, y - 14);
+    ctx.moveTo(x, raised - wedge - 6);
+    ctx.lineTo(x + wedge + 18, raised + 6);
     ctx.stroke();
   }
+  ctx.restore();
+  drawIceField(ctx, tiltDeg);
 }
 
-function drawIceField(ctx, tiltDeg, timeMs) {
+function drawIceField(ctx, tiltDeg) {
   const { left, right, top, bottom } = SHEET;
-  // The sheet itself, with a soft shadow on the harbour ice.
-  ctx.fillStyle = 'rgba(23,48,58,0.18)';
-  roundRect(ctx, left - 14, top - 6, right - left + 28, bottom - top + 30, 18); ctx.fill();
-  const ice = ctx.createLinearGradient(left, top, right, bottom);
+  const x0 = left - 18, y0 = top - 18, w = right - left + 36, h = bottom - top + 36;
+  // Ice shading runs downhill: bright on the raised side, deep teal
+  // where stones end up, so the fall reads before any label does.
+  const down = tiltDeg >= 0;
+  const ice = ctx.createLinearGradient(0, down ? y0 : y0 + h, 0, down ? y0 + h : y0);
   ice.addColorStop(0, ICE_LIGHT);
   ice.addColorStop(0.55, ICE_MID);
   ice.addColorStop(1, ICE_DEEP);
   ctx.fillStyle = ice;
-  roundRect(ctx, left - 18, top - 18, right - left + 36, bottom - top + 36, 16); ctx.fill();
+  roundRect(ctx, x0, y0, w, h, 16); ctx.fill();
+  ctx.save();
+  roundRect(ctx, x0, y0, w, h, 16);
+  ctx.clip();
+  drawSlopeContours(ctx, tiltDeg);
   // Pebble speckle, fixed pattern so the sheet reads as pebbled ice.
   ctx.fillStyle = 'rgba(255,255,255,0.5)';
   for (let i = 0; i < 260; i++) {
@@ -105,40 +87,66 @@ function drawIceField(ctx, tiltDeg, timeMs) {
     const py = top + ((i * 97) % (bottom - top));
     ctx.fillRect(px, py, 2.4, 2.4);
   }
-  // Boards with the tilted waterline stain: the harbour's own tide gauge.
-  ctx.strokeStyle = TIMBER; ctx.lineWidth = 10;
-  roundRect(ctx, left - 18, top - 18, right - left + 36, bottom - top + 36, 16); ctx.stroke();
-  ctx.save();
-  ctx.beginPath();
-  roundRect(ctx, left - 18, top - 18, right - left + 36, bottom - top + 36, 16);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(31,111,139,0.75)'; ctx.lineWidth = 5;
-  ctx.beginPath();
-  const drop = tiltDeg * 16;
-  ctx.moveTo(left - 20, top + 6 - drop);
-  ctx.lineTo(right + 20, top + 6 + drop);
-  ctx.moveTo(left - 20, bottom - 6 - drop);
-  ctx.lineTo(right + 20, bottom - 6 + drop);
-  ctx.stroke();
   ctx.restore();
+  ctx.strokeStyle = BOARD; ctx.lineWidth = 10;
+  roundRect(ctx, x0, y0, w, h, 16); ctx.stroke();
   drawSheetMarkings(ctx);
-  void timeMs;
+  drawFallChevrons(ctx, tiltDeg);
+}
+
+// Contour bands raked diagonally across the ice, steepness following
+// this end's lean: the topographic-map way of saying "this slopes".
+function drawSlopeContours(ctx, tiltDeg) {
+  const { left, right, top, bottom } = SHEET;
+  const drop = tiltDeg * 46; // px of fall across the sheet's length
+  ctx.lineWidth = 13;
+  for (let i = 0; i < 7; i++) {
+    const y = top - 70 + i * 92;
+    ctx.strokeStyle = i % 2 === 0
+      ? 'rgba(31,111,139,0.20)' : 'rgba(255,255,255,0.34)';
+    ctx.beginPath();
+    ctx.moveTo(left - 40, y - drop / 2);
+    ctx.lineTo(right + 40, y + drop / 2);
+    ctx.stroke();
+  }
+}
+
+// Three bold chevrons down the middle of the sheet, pointing the way
+// every stone drifts this end. Flips when the lean reverses.
+function drawFallChevrons(ctx, tiltDeg) {
+  if (Math.abs(tiltDeg) < 0.25) return;
+  const dir = tiltDeg > 0 ? 1 : -1;
+  const cy = SHEET.houseY;
+  ctx.save();
+  ctx.fillStyle = 'rgba(31,111,139,0.30)';
+  for (const cx of [300, 520, 740]) {
+    ctx.beginPath();
+    ctx.moveTo(cx - 34, cy - dir * 16);
+    ctx.lineTo(cx, cy + dir * 22);
+    ctx.lineTo(cx + 34, cy - dir * 16);
+    ctx.lineTo(cx + 34, cy - dir * 34);
+    ctx.lineTo(cx, cy + dir * 4);
+    ctx.lineTo(cx - 34, cy - dir * 34);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawSheetMarkings(ctx) {
   const { left, right, top, bottom, houseX, houseY, houseR } = SHEET;
   // Centre line and hog lines.
-  ctx.strokeStyle = 'rgba(23,48,58,0.35)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(18,38,46,0.35)'; ctx.lineWidth = 2;
   ctx.setLineDash([10, 8]);
   ctx.beginPath(); ctx.moveTo(left, houseY); ctx.lineTo(right, houseY); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.strokeStyle = 'rgba(198,59,46,0.8)'; ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(198,59,46,0.85)'; ctx.lineWidth = 5;
   for (const x of [SHEET.hogNearX, SHEET.hogFarX]) {
     ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(23,48,58,0.55)'; ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(18,38,46,0.55)'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(SHEET.backX, top); ctx.lineTo(SHEET.backX, bottom); ctx.stroke();
-  // The house: harbour rings, outer sea-green, then white, red, button.
+  // The house: sea-green outer ring, then white, red, button.
   const rings = [
     [houseR, '#2e7d8c'], [houseR * 0.66, '#f4f7f2'],
     [houseR * 0.38, '#c63b2e'], [houseR * 0.14, '#f4f7f2'],
@@ -147,13 +155,13 @@ function drawSheetMarkings(ctx) {
     ctx.fillStyle = colour;
     ctx.beginPath(); ctx.arc(houseX, houseY, r, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.strokeStyle = 'rgba(23,48,58,0.4)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(18,38,46,0.45)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(houseX, houseY, houseR, 0, Math.PI * 2); ctx.stroke();
   // Hack at the delivery end.
   ctx.fillStyle = INK;
   ctx.fillRect(SHEET.hackX - 26, SHEET.hackY - 4, 52, 8);
   ctx.font = '700 15px system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(23,48,58,0.65)';
+  ctx.fillStyle = 'rgba(18,38,46,0.65)';
   ctx.textAlign = 'center';
   ctx.fillText('HACK', SHEET.hackX, SHEET.hackY + 34);
   ctx.fillText('HOUSE', houseX, houseY + houseR + 30);
@@ -163,22 +171,22 @@ export function drawStone(ctx, stone, highlight) {
   const r = SHEET.stoneR;
   ctx.save();
   ctx.translate(stone.x, stone.y);
-  ctx.fillStyle = 'rgba(23,48,58,0.25)';
+  ctx.fillStyle = 'rgba(18,38,46,0.28)';
   ctx.beginPath(); ctx.ellipse(3, 5, r, r * 0.82, 0, 0, Math.PI * 2); ctx.fill();
   const granite = ctx.createRadialGradient(-5, -6, 3, 0, 0, r);
-  granite.addColorStop(0, '#8d99a3');
+  granite.addColorStop(0, '#97a5af');
   granite.addColorStop(0.7, '#5d6a73');
-  granite.addColorStop(1, '#414c54');
+  granite.addColorStop(1, '#3c464f');
   ctx.fillStyle = granite;
   ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(0, 0, r - 3.5, 0, Math.PI * 2); ctx.stroke();
   // Handle in team colour, rotated by the stone's spin.
   ctx.rotate(stone.angle);
   ctx.fillStyle = TEAMS[stone.team].colour;
-  roundRect(ctx, -11, -4.5, 22, 9, 4.5); ctx.fill();
+  roundRect(ctx, -12, -5, 24, 10, 5); ctx.fill();
   ctx.fillStyle = TEAMS[stone.team].dark;
-  ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
   if (highlight) {
     ctx.strokeStyle = '#f2b234'; ctx.lineWidth = 3.5;
@@ -188,36 +196,45 @@ export function drawStone(ctx, stone, highlight) {
   }
 }
 
-// The brush trail: a pale swept band behind the thrown stone, wider and
-// brighter where the brooms were actually down.
+// The brush trail is the cover's second hero: a swept band with a hard
+// teal edge and a dashed centre line, so its downhill bend stays
+// legible at thumbnail size instead of washing into the ice.
 export function drawBrushTrail(ctx, stone) {
   if (!stone || stone.trail.length < 2) return;
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (let pass = 0; pass < 2; pass++) {
-    ctx.strokeStyle = pass === 0 ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.9)';
-    ctx.lineWidth = pass === 0 ? 30 : 15;
+  const passes = [
+    ['rgba(31,111,139,0.55)', 38, []],
+    ['rgba(255,255,255,0.95)', 27, []],
+    ['rgba(31,111,139,0.75)', 4, [16, 14]],
+  ];
+  for (const [colour, width, dash] of passes) {
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash);
     ctx.beginPath();
     ctx.moveTo(stone.trail[0].x, stone.trail[0].y);
     for (const p of stone.trail) ctx.lineTo(p.x, p.y);
     ctx.stroke();
   }
+  ctx.setLineDash([]);
   ctx.restore();
 }
 
-// Two sweepers working the stone: simple harbour figures with brooms,
-// leaning into the sweep, brush heads blurred across the ice.
+// Two sweepers working the stone, leaning into the sweep, brush heads
+// blurred across the ice ahead of it.
 export function drawSweepers(ctx, stone, active, timeMs) {
   if (!stone || stone.out) return;
   const speed = Math.hypot(stone.vx, stone.vy);
   const ux = speed > 1 ? stone.vx / speed : 1;
   const uy = speed > 1 ? stone.vy / speed : 0;
   for (const side of [-1, 1]) {
-    const px = stone.x + ux * 34 - uy * side * 30;
-    const py = stone.y + uy * 34 + ux * side * 30;
+    const px = stone.x + ux * 36 - uy * side * 33;
+    const py = stone.y + uy * 36 + ux * side * 33;
     const scrub = active ? Math.sin(timeMs / 55 + side) * 9 : 0;
     ctx.save();
     ctx.translate(px, py);
+    ctx.scale(1.18, 1.18);
     // legs and coat
     ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.lineCap = 'round';
     ctx.beginPath();
@@ -231,7 +248,7 @@ export function drawSweepers(ctx, stone, active, timeMs) {
     ctx.fillStyle = INK;
     ctx.beginPath(); ctx.arc(0, -31, 8.5, Math.PI, Math.PI * 2); ctx.fill();
     // broom angled down to the ice ahead of the stone
-    ctx.strokeStyle = TIMBER_DARK; ctx.lineWidth = 4;
+    ctx.strokeStyle = '#5b4230'; ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(2, -8);
     ctx.lineTo(-ux * 6 + scrub * 0.4, 26);
@@ -246,27 +263,28 @@ export function drawSweepers(ctx, stone, active, timeMs) {
   }
 }
 
-// The tide gauge: a harbour board on posts at the top right, needle and
-// arrow showing this end's tilt. Always on screen, readable at 400px.
-export function drawTideGauge(ctx, tiltDeg, x, y) {
+// The lean gauge, top right, always on screen: this end's slant in
+// degrees, the direction of the fall, and a mini sheet line tilted to
+// match. Big enough to read at 400px.
+export function drawLeanGauge(ctx, tiltDeg, x, y) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = 'rgba(23,48,58,0.25)';
-  roundRect(ctx, -104, -38, 216, 84, 12); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  roundRect(ctx, -104, -36, 222, 86, 12); ctx.fill();
   ctx.fillStyle = '#fdf8ec';
-  roundRect(ctx, -108, -44, 216, 84, 12); ctx.fill();
-  ctx.strokeStyle = TIMBER_DARK; ctx.lineWidth = 3;
-  roundRect(ctx, -108, -44, 216, 84, 12); ctx.stroke();
+  roundRect(ctx, -108, -42, 222, 86, 12); ctx.fill();
+  ctx.strokeStyle = '#f2b234'; ctx.lineWidth = 4;
+  roundRect(ctx, -108, -42, 222, 86, 12); ctx.stroke();
   ctx.fillStyle = INK;
   ctx.textAlign = 'center';
-  ctx.font = '800 30px system-ui, sans-serif';
-  ctx.fillText(tideGaugeText(tiltDeg), 0, 2);
-  // Mini tilted sheet line under the number.
-  ctx.strokeStyle = '#1f6f8b'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  const drop = tiltDeg * 5;
-  ctx.beginPath(); ctx.moveTo(-72, 24 - drop); ctx.lineTo(72, 24 + drop); ctx.stroke();
-  ctx.fillStyle = '#1f6f8b';
-  ctx.beginPath(); ctx.arc(0, 24, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.font = '900 33px system-ui, sans-serif';
+  ctx.fillText(leanGaugeText(tiltDeg), 3, 0);
+  // Mini tilted sheet line under the number, stone rolling downhill.
+  ctx.strokeStyle = FALL; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  const drop = tiltDeg * 6;
+  ctx.beginPath(); ctx.moveTo(-76, 26 - drop); ctx.lineTo(76, 26 + drop); ctx.stroke();
+  ctx.fillStyle = '#c63b2e';
+  ctx.beginPath(); ctx.arc(34, 26 + drop * 0.45 - 7, 7, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
@@ -281,10 +299,10 @@ export function roundRect(ctx, x, y, w, h, r) {
 }
 
 export function panel(ctx, x, y, w, h, fill) {
-  ctx.fillStyle = 'rgba(23,48,58,0.28)';
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
   roundRect(ctx, x + 3, y + 5, w, h, 14); ctx.fill();
-  ctx.fillStyle = fill || 'rgba(253,248,236,0.96)';
+  ctx.fillStyle = fill || 'rgba(253,248,236,0.97)';
   roundRect(ctx, x, y, w, h, 14); ctx.fill();
-  ctx.strokeStyle = 'rgba(23,48,58,0.35)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(18,38,46,0.4)'; ctx.lineWidth = 2;
   roundRect(ctx, x, y, w, h, 14); ctx.stroke();
 }
