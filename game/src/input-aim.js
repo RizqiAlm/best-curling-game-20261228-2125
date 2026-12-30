@@ -49,7 +49,7 @@ export function weightLabel(weight) {
   return 'peel weight';
 }
 
-// Draw the predicted path as harbour-rope dashes bending with curl and
+// Draw the predicted path as bold dashes bending with curl and
 // slope, ending in a ring where the stone would come to rest.
 export function drawPredictedPath(ctx, stones, aim, tiltDeg) {
   const { points, restX, restY } = predictPath(
