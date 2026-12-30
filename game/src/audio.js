@@ -1,4 +1,4 @@
-// audio.js — procedural harbour-ice sound, no audio files.
+// audio.js — procedural granite-and-broom sound, no audio files.
 // Granite rumble while a stone slides, broom scrub while sweeping, and a
 // clean clack when stones meet. Created lazily on the first user gesture.
 
